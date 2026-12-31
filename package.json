@@ -1,0 +1,9 @@
+{
+  "name": "shiye",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/rules.mjs && node tests/archive.mjs && python3 scripts/cache.py --check"
+  }
+}

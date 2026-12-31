@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; child-src 'self'; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="拾页 · 纸序">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <title>拾页 · 纸序</title>
+  <link rel="manifest" crossorigin="use-credentials" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-180_v4.png">
+  <link rel="icon" type="image/png" href="./icon-192_v4.png">
+  <link rel="stylesheet" href="./app.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 32 32">
+      <path d="M16 0v32M0 16h32M8 2.14 24 29.86M2.14 8l27.72 16M2.14 24 29.86 8M8 29.86 24 2.14" stroke-width="4.6" stroke-linecap="butt"/>
+      <circle cx="16" cy="16" r="5.4" stroke="none" fill="#242421"/>
+    </symbol>
+    <symbol id="helpicon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.1 9a3 3 0 1 1 4.8 2.4c-1.2.8-1.9 1.1-1.9 2.4M12 17h.01"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 8h18m-18 0V5a1 1 0 0 1 1-1h6l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="secure" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11.5" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.3v3.2"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M13 2H6Q4 2 4 4V20Q4 22 6 22H18Q20 22 20 20V9L13 2ZM13 2V9H20M9 15H15M12 12V18"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><path d="M13 2H6Q4 2 4 4V20Q4 22 6 22H18Q20 22 20 20V9L13 2ZM13 2V9H20M8.5 13h7m-7 4h5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4ZM8 12h8m-4-4v8"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="compare" viewBox="0 0 24 24"><path d="M16 4H8Q4 4 4 8v11m0 0-3-3m3 3 3-3M8 20h8q4 0 4-4V5m0 0-3 3m3-3 3 3"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></symbol>
+  </svg>
+  <main>
+    <header>
+      <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>拾页</div>
+      <div class="readyArea"><span id="state" role="status">离线检查中</span></div>
+      <button id="help" aria-label="使用说明" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#helpicon"/></svg></button>
+    </header>
+    <noscript>请启用 JavaScript 后重新打开页面。</noscript>
+    <p id="setupError" hidden></p>
+    <button id="recover" class="link" hidden>重新检查</button>
+    <section id="home" aria-labelledby="homeTitle">
+      <div class="intro">
+        <div class="series" aria-hidden="true"><i></i>SHIYE<span>/</span>ZIP PRESS</div>
+        <h1 id="homeTitle">书籍去重机<span aria-hidden="true">.</span></h1>
+        <p>按书名整理，优先保留最新版本。</p>
+      </div>
+      <div class="hero" aria-hidden="true">
+        <div class="mat"><div class="crosses"></div>
+          <div class="orbit"></div>
+          <img class="scene" src="./press.webp" width="1536" height="1024" alt="" draggable="false" fetchpriority="high">
+        </div>
+      </div>
+      <div class="controls">
+        <input type="file" id="source" hidden accept=".zip,application/zip,application/x-zip-compressed" autocomplete="off">
+        <button id="choose" class="primary" disabled><svg aria-hidden="true"><use href="#file"/></svg><span>选择 ZIP 文件</span><svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button id="demo" class="secondary" disabled><svg aria-hidden="true"><use href="#copy"/></svg>用示例包试一下</button>
+        <div class="safety">
+          <svg aria-hidden="true"><use href="#secure"/></svg>
+          <div><b>全程本机处理</b><p>不上传文件，不读取正文，保留原包。</p></div>
+        </div>
+      </div>
+    </section>
+    <section id="busy" hidden aria-busy="true" aria-live="polite">
+      <div class="feeder" aria-hidden="true"><i></i></div>
+      <h1 id="progress" tabindex="-1">正在整理</h1>
+      <p>请保持页面在前台</p>
+      <button class="secondary" id="cancel">取消并清空</button>
+    </section>
+    <section id="result" hidden>
+      <div class="result-head"><h1 id="caption" tabindex="-1">整理预览</h1><span id="sampleTag" hidden>空文件示例</span></div>
+      <div class="result-grid">
+        <div class="slot">
+          <div class="slip">
+            <div class="receipt-top">
+              <svg aria-hidden="true"><use href="#mark"/></svg><b id="receiptTitle">去重清单</b><span class="serial" aria-hidden="true">SHIYE / ZIP</span>
+            </div>
+            <div class="sum"><div>保留文件</div><div class="quantity"><strong id="retained"></strong> 个</div></div>
+            <div class="count"><span>原有 <b id="sourceCount"></b> 个</span><span>排除重复 <b id="excluded"></b> 个</span></div>
+            <div class="bar" aria-hidden="true"><i id="portion"></i></div>
+            <div class="location"><svg aria-hidden="true"><use href="#folder"/></svg><b>myFolder/</b></div>
+            <dl id="details" aria-live="polite"></dl>
+            <div class="slipEnd"><span id="sizeTitle">保留数据</span><span id="packed"></span></div>
+            <div class="print-finish" hidden id="printFinish"><div class="barcode" aria-hidden="true"></div><span>myFolder.zip</span></div>
+          </div>
+        </div>
+        <div class="tools">
+          <div id="prepare">
+            <fieldset id="modes"><legend>解压后的目录</legend>
+              <div class="switch">
+                <label><input type="radio" value="genre" name="mode" checked><span><svg aria-hidden="true"><use href="#grid"/></svg>按类别整理</span></label>
+                <label><input type="radio" value="original" name="mode"><span><svg aria-hidden="true"><use href="#folder"/></svg>保留原目录</span></label>
+              </div>
+            </fieldset>
+            <button id="editTerms" hidden aria-haspopup="dialog" aria-label="设置分类关键词">
+              <svg aria-hidden="true"><use href="#grid"/></svg><span>分类关键词</span>
+              <span id="termStatus" role="status"></span><svg aria-hidden="true"><use href="#arrow"/></svg>
+            </button>
+            <details id="more">
+              <summary><span id="noteSummary">查看整理详情</span><span aria-hidden="true" class="chevron"></span></summary>
+              <p id="otherCounts"></p><ul id="notes" hidden></ul>
+            </details>
+            <button id="build" class="primary"><svg aria-hidden="true"><use href="#folder"/></svg><span>生成 myFolder.zip</span><svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <div id="save" hidden>
+            <div class="save-callout"><svg aria-hidden="true"><use href="#secure"/></svg><div><b>保存到本机文件夹</b><p id="saveInfo">保存前请确认 Safari 下载位置为「我的 iPhone」，避免文件同步到云盘。</p></div></div>
+            <a id="download" download class="primary"><svg aria-hidden="true"><use href="#down"/></svg><span>保存 myFolder.zip</span></a>
+            <p class="hint" role="status" id="saved">确认系统保存完成后再清空。</p>
+          </div>
+          <button class="secondary" id="reset"><svg aria-hidden="true"><use href="#compare"/></svg>清空并返回</button>
+        </div>
+      </div>
+    </section>
+    <section role="alert" id="error" hidden>
+      <div class="alert-icon" aria-hidden="true">!</div>
+      <h1 tabindex="-1" id="errorTitle">无法整理这个文件</h1>
+      <p id="problem"></p>
+      <button id="retry" class="primary">返回重新选择</button>
+    </section>
+    <footer><button id="install" class="link" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#plus"/></svg>添加到主屏幕</button></footer>
+  </main>
+  <dialog id="termsDialog" aria-labelledby="termsTitle">
+    <div class="sheet-head"><h2 id="termsTitle">分类关键词</h2><button id="closeTerms" aria-label="取消编辑"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <div class="sheet-body">
+      <p id="termGuide">文件名或上级目录包含任意一个词，就归入「选集」。其余放入「其它」。</p>
+      <label for="termsInput">输入关键词，用逗号或换行分隔</label>
+      <textarea id="termsInput" rows="3" maxlength="1300" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="termGuide termsError" placeholder="例如，旅行，摄影"></textarea>
+      <p class="hint">只对本次整理生效。重新输入会替换全部关键词，清空并返回后不保留。</p>
+      <p id="termsError" role="alert"></p>
+      <button id="applyTerms" class="primary">应用并预览</button>
+      <button id="clearTerms" class="link">清除本次关键词</button>
+    </div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="sheet-head"><h2 id="guideTitle">使用说明</h2><button id="dismiss" aria-label="关闭说明"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <div class="sheet-body">
+      <section id="installHelp">
+        <h3>放到 iPhone 主屏幕</h3>
+        <ol>
+          <li>用 Safari 普通窗口打开自己的 HTTPS 网址，等右上角显示「离线已就绪」。</li>
+          <li>轻点 Safari 分享按钮，选「添加到主屏幕」。看到「作为网页 App 打开」时保持开启。</li>
+          <li>保持联网，从主屏幕点开「拾页 · 纸序」。首次打开如有提示，请重新登录。看到「离线已就绪」后，再断网重开图标验证。</li>
+        </ol>
+      </section>
+      <h3>只在本机处理</h3>
+      <p id="privacyDetails">请选择「我的 iPhone」中的文件，并将 Safari 下载位置也设到本机。网盘、系统备份和最近使用列表由设备管理。若要求完全离线，先关闭无线局域网和蜂窝数据。</p>
+      <p>页面不保存整理历史。程序仅用 ZIP 目录和文件头里的名称、日期、大小、已有校验值等信息，生成时直接复制保留项的原始数据。不会解析正文，也无法检查正文完整性。</p>
+      <h3>如何去重</h3>
+      <p>按书名匹配。版本优先参考文件名日期，其次目录日期、修改时间，按东八区处理。作者不同或版本难分时可能保留多个文件，跨格式同名书也可能合并。请保留原包。</p>
+      <section id="groupHelp">
+        <h3>按关键词分类</h3>
+        <p>默认保留原目录。切换到「按类别整理」可设置本次关键词。原本就在「选集」目录内的文件会自动归入选集。示例包默认展示分类模式。</p>
+      </section>
+      <h3>生成的文件</h3>
+      <p>导出 myFolder.zip，解压后的顶层目录是 myFolder。按类别整理时分为两类，保留原目录时沿用原来的文件夹层级。ZIP 中会保留文件名，请勿将私人压缩包分享给他人。</p>
+      <p>压缩方式限存储和 Deflate，支持小于 4 GiB 的普通单卷 ZIP。跳过隐藏、加密、链接及不安全的条目。请勿在整理中修改或移动原包。</p>
+      <h3>试用示例</h3><p>示例包内置虚构文件名，文件内容为空，可直接体验预览、切换目录与导出。使用示例无需访问你的文件。</p>
+    </div>
+  </dialog>
+</body>
+</html>
