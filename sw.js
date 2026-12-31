@@ -2,17 +2,19 @@
 const root = self.registration.scope;
 const prefix = 'shiye-web-' + encodeURIComponent(root) + '::';
 // Begin generated cache index
-const version = prefix + 'facd5ec1caf96903';
+const version = prefix + '734779c148d09304';
 const assets = {
-  "index.html": "7b5df9d288103702909b7c3b6f129831697a543d606a614e3e6ade1df6ede752",
-  "app.js": "0f51b7be7d4b8e8c051e1f8865361f623a0dc0dfbb649613d23876c63a5ace39",
-  "app.css": "49b4a4335c8b7db4cc6967c7085c02724d5d25213edaa2d645d3c86e9e0c2160",
-  "zip.js": "72284a0611c320ff23bd9e4b47f39dc56b75ca31b0959e41473a0510d202cd60",
-  "worker.js": "b1f787b3077e6868bca7a2b6e3a6b067104820633a8889411dab74389eed764a",
-  "rules.js": "0645942ca593d2a2785b56241f3ba604c8b9f0e47827780471f136eeac76cfd3",
-  "profile.js": "d2c989c00e485f042a380f8df54d9eb7d2ed8bcb3723998a20bc156919e2a7b1",
-  "vault.js": "2b4f1d82d3390421ff36ba6790814b46eccadfee13e227af135a7b8e29ecbbb5",
-  "account.js": "0be60a647bb96ac638060f29e5c205885a7d47c8cd49fde32896313498309522",
+  "index.html": "1bd88d179c1d8a55e27a8618211de181a5a8ad20eabfe2db06ab343c3d459cb7",
+  "app.js": "f553377e4fb30458f8489890443cf975450fdd31cf7c15a972946c7c725b5eef",
+  "app.css": "036e8e346c6581f0a09fdaa9d1fd11d963eb070ffd07590d37b0fb61e9ce96cc",
+  "zip.js": "6240f9d4a948ee4d753668e5954e123476488e745d2776aecbc5d0b754a2f197",
+  "worker.js": "74939b16723bab2b05413852038599678fce1e20f37ebecad36fbfdda216b680",
+  "rules.js": "f29ec8e9f2b32b1734beb2135de9a5679eef17cb693ef0394be040481b1c3259",
+  "profile.js": "24a8f8d5118eda58ae5dc943a9aba691c44f357bef58d901748d88e060065bdf",
+  "vault.js": "8318a8e3996ab1133a7c6e3d0f3160b74629ef6917370d48ad5891aef976d09c",
+  "account.js": "a32f100b86e238bb20207f907d909f8f7742f24b3d76c9d2e28e7aa6e25edf09",
+  "categories.js": "eeb374f1b2724f1c4c7638f62ddb2033b3f9bb28e63f897f13dcd9073dcff8a7",
+  "one-library.js": "8111f922050650350f96b78425aee90e2e67c3f6f5df4dbdef0b63cacea8933d",
   "manifest.webmanifest": "e3878b9fb358dcd6c613f11b30c2c486906c9bed378863b3757f656c8dead925",
   "icon-180_v4.png": "cbaa8fc13e06ec0fb1afb7109d601d88e77084839e27eadd31e4634d72bfd5f2",
   "icon-192_v4.png": "f7cf75031418fd3868fed47b3bd11231bd150b4c22bcb220963d2c05f0ca45ae",

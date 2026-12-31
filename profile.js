@@ -1,4 +1,5 @@
 // Profiles contain literal labels only. Never evaluate code or patterns from a file.
+import {validateCategories} from './categories.js';
 const fields = ['codes','words','otherCodes','otherWords','priorityCodes',
   'exceptionsBefore','exceptionsAfter','notes','affixes'];
 const validLabel = /^[\p{L}\p{N}\p{M} _-]{1,32}$/u;
@@ -8,7 +9,8 @@ function label(value) {
   return value;
 }
 export function compileProfile(data) {
-  if (!data || Object.keys(data).length !== fields.length + 2) throw new Error('profile');
+  const extended = data && Object.prototype.hasOwnProperty.call(data, 'categories');
+  if (!data || Object.keys(data).length !== fields.length + 2 + Number(extended)) throw new Error('profile');
   const title = label(data.title), otherTitle = label(data.otherTitle);
   if (title.toLowerCase() === otherTitle.toLowerCase()) throw new Error('folders');
   const parts = {};
@@ -29,6 +31,7 @@ export function compileProfile(data) {
   const meta = new RegExp('^' + notes + '[+\\s、,，/\\-·]*$', 'iu');
   return {
     grouping: Object.freeze({title, otherTitle, editable:false, groupByDefault:true}),
+    categories:extended ? validateCategories(data.categories,otherTitle) : [],
     affixes, competing, exclude,
     isNote: text => meta.test(text) || code.test(text) || other.test(text) || exact.test(text),
     markers(text, strict = false) {

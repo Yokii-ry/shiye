@@ -15,12 +15,20 @@ const ENCODING = '无法识别文件名，请使用 UTF-8 或 GB18030 编码的�
 const COLLISION = '导出路径重名，请切换整理方式或检查原包。';
 const VERIFY = '导出文件未通过元数据校验，已停止保存。';
 const CHANGED = '原压缩包已变化，请重新选择并预览。';
+const UNREADABLE = '无法读取压缩包，请确认原文件已保存在本机。';
 const U32 = 0xffffffff;
 const U16 = 0xffff;
 const MAX_TABLE = 32 * 1024 ** 2;
 const MAX_UNPACKED = 10 * 1024 ** 3;
 const ZONE = 8 * 3600 * 1000;
 const DAY = 86400000;
+// Private ZIP extra record: tag + length, "SHY1", then an unsigned number of
+// UTC+8 calendar days since 2000-01-01. 0xffff explicitly means unknown.
+// This is independent of DOS/UT modification times. A repacker can remove it.
+const VERSION_TAG = 0xa71e;
+const VERSION_MAGIC = 0x31594853;
+const VERSION_EPOCH = Date.UTC(2000, 0, 1) - ZONE;
+const VERSION_BYTES = 10;
 const encoder = new TextEncoder();
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const u16 = (view, at) => view.getUint16(at, true);
@@ -32,18 +40,23 @@ function requireZip(ok, message = INVALID) {
   if (!ok) throw new ZipError(message);
 }
 
+let readBlock = block => block.arrayBuffer();
+// Some file:// engines reject byte reads inside a blob worker. The host
+// can transfer the same bounded metadata block back without decoding it.
+export function setBlockReader(reader) { readBlock = reader; }
+
 // This is the only byte-reading path. Every call passes an exact metadata
 // range, never a window that includes part of a known member's packed data.
 async function metadata(blob, offset, length) {
   requireZip(Number.isSafeInteger(offset) && Number.isSafeInteger(length) &&
     offset >= 0 && length >= 0 && offset + length <= blob.size);
-  const data = await blob.slice(offset, offset + length).arrayBuffer();
+  const data = await readBlock(blob.slice(offset, offset + length));
   requireZip(data.byteLength === length);
   return new DataView(data);
 }
 
 function validTime(ms) {
-  return Number.isSafeInteger(ms) && ms >= Date.UTC(2000, 0, 1) - ZONE &&
+  return Number.isSafeInteger(ms) && ms >= VERSION_EPOCH &&
     Math.floor((ms + ZONE) / DAY) <= Math.floor((Date.now() + ZONE) / DAY);
 }
 
@@ -99,7 +112,7 @@ function nameCRC(bytes) {
 }
 
 function extraFields(table, p, end, rawName) {
-  let name = null, modified = null;
+  let name = null, modified = null, versionDay, seenVersion = false;
   while (p + 4 <= end) {
     const tag = u16(table, p), length = u16(table, p + 2);
     p += 4;
@@ -113,9 +126,21 @@ function extraFields(table, p, end, rawName) {
         u32(table, p + 1) === nameCRC(rawName)) {
       name = decodeName(new Uint8Array(table.buffer, p + 5, length - 5), true);
     }
+    if (tag === VERSION_TAG && length >= 4 && u32(table, p) === VERSION_MAGIC) {
+      // An invalid or ambiguous hint must not decide which file survives.
+      // Unrelated private fields (including other versions) are ignored.
+      if (seenVersion || length !== VERSION_BYTES - 4) versionDay = undefined;
+      else {
+        const days = u16(table, p + 4);
+        const ms = VERSION_EPOCH + days * DAY;
+        if (days === U16) versionDay = null;
+        else if (validTime(ms)) versionDay = ms;
+      }
+      seenVersion = true;
+    }
     p += length;
   }
-  return { name, modified };
+  return { name, modified, versionDay };
 }
 
 // For commented archives we can skip known-size local records without
@@ -204,9 +229,30 @@ async function localRange(blob, record, next) {
   return { item, method, start };
 }
 
-async function parse(blob) {
+// Send only counts. Even a fast stage reports its two endpoints.
+function progress(stage, total, notify) {
+  if (typeof notify !== 'function' || !total) return;
+  let last = performance.now();
+  notify(stage, 0, total);
+  return done => {
+    const now = performance.now();
+    if (done < total && now - last < 100) return;
+    last = now;
+    notify(stage, done, total);
+  };
+}
+
+async function parse(blob, stage, onProgress, remaining) {
   requireZip(blob && Number.isSafeInteger(blob.size) && typeof blob.slice === 'function');
   const { count, start, length } = await directoryInfo(blob);
+  // Check the aggregate budget before reading the next directory into memory.
+  // Count all central records, including directories and ignored entries.
+  if (remaining) {
+    requireZip(count <= remaining.count && length <= remaining.bytes, LIMIT);
+    remaining.count -= count;
+    remaining.bytes -= length;
+  }
+  const report = progress(stage, count, onProgress);
   const table = await metadata(blob, start, length);
   const items = [], records = [], members = new Map();
   let p = 0, skipped = 0, encrypted = 0, unpacked = 0, packed = 0;
@@ -242,6 +288,7 @@ async function parse(blob) {
     requireZip(unpacked <= MAX_UNPACKED, LIMIT);
     const modified = extra.modified ?? fromDOS(u16(table, p + 14), u16(table, p + 12));
     const item = { index, path, modified, crc, size, compressedSize, isDirectory };
+    if (!isDirectory && extra.versionDay !== undefined) item.versionDay = extra.versionDay;
     items.push(item);
     Object.assign(record, { item, flags, method, rawName });
     p = next;
@@ -261,23 +308,55 @@ async function parse(blob) {
       const member = await localRange(blob, record, next);
       if (!record.item.isDirectory) members.set(record.item.index, member);
     }));
+    if (i + 16 < count) report?.(i + 16);
   }
   requireZip(members.size, encrypted ? '没有可处理的未加密文件，请先在本机去除 ZIP 密码。' : EMPTY);
+  report?.(count);
   return { items, skipped, members, blob, sourceSize: blob.size, sourceTime: blob.lastModified };
 }
 
-export async function readArchive(blob) {
-  try { return await parse(blob); }
+export async function readArchive(blob, onProgress) {
+  try { return await parse(blob, 'read', onProgress); }
   catch (error) {
     if (error instanceof ZipError) throw error;
-    throw new ZipError('无法读取压缩包，请确认原文件已保存在本机。');
+    throw new ZipError(UNREADABLE);
   }
+}
+
+// Keep member offsets relative to their own input. Only metadata is merged.
+export async function readArchives(blobs, onProgress) {
+  requireZip(Array.isArray(blobs) && blobs.length, EMPTY);
+  const remaining = {count: U16 - 1, bytes: MAX_TABLE};
+  const items = [], members = new Map(), sources = [];
+  let skipped = 0;
+  for (const [archiveIndex, blob] of blobs.entries()) {
+    try {
+      const notify = typeof onProgress === 'function'
+        ? (stage, done, total) => onProgress(stage, done, total, archiveIndex) : undefined;
+      const part = await parse(blob, 'read', notify, remaining);
+      sources.push({blob, sourceSize:part.sourceSize, sourceTime:part.sourceTime});
+      skipped += part.skipped;
+      for (const item of part.items) {
+        const member = part.members.get(item.index);
+        item.archiveIndex = archiveIndex;
+        item.index = items.length;
+        if (member) members.set(item.index, member);
+        items.push(item);
+      }
+    } catch (error) {
+      throw new ZipError('第 ' + (archiveIndex + 1) + ' 个 ZIP：' +
+        (error instanceof ZipError ? error.message : UNREADABLE));
+    }
+  }
+  return {items, members, skipped, sources};
 }
 
 function makeHeaders(entry, member, offset) {
   const path = encoder.encode(entry.path);
   const stamp = toDOS(entry.modified);
-  const suffix = path.length + stamp.extra.length;
+  const {versionDay} = entry;
+  const extraLength = stamp.extra.length + (versionDay === undefined ? 0 : VERSION_BYTES);
+  const suffix = path.length + extraLength;
   const local = new Uint8Array(30 + suffix);
   const header = new DataView(local.buffer);
   put32(header, 0, 0x04034b50);
@@ -290,9 +369,19 @@ function makeHeaders(entry, member, offset) {
   put32(header, 18, member?.item.compressedSize ?? 0);
   put32(header, 22, member?.item.size ?? 0);
   put16(header, 26, path.length);
-  put16(header, 28, stamp.extra.length);
+  put16(header, 28, extraLength);
   local.set(path, 30);
   local.set(stamp.extra, 30 + path.length);
+  if (versionDay !== undefined) {
+    requireZip(member && (versionDay === null || validTime(versionDay)), VERIFY);
+    const days = versionDay === null ? U16 : (versionDay - VERSION_EPOCH) / DAY;
+    requireZip(Number.isInteger(days) && (versionDay === null || days < U16), VERIFY);
+    const p = local.length - VERSION_BYTES;
+    put16(header, p, VERSION_TAG);
+    put16(header, p + 2, VERSION_BYTES - 4);
+    put32(header, p + 4, VERSION_MAGIC);
+    put16(header, p + 8, days);
+  }
   const central = new Uint8Array(46 + suffix);
   const record = new DataView(central.buffer);
   put32(record, 0, 0x02014b50);
@@ -305,13 +394,17 @@ function makeHeaders(entry, member, offset) {
 }
 
 function ensureCurrent(archive) {
-  requireZip(archive.blob.size === archive.sourceSize &&
-    archive.blob.lastModified === archive.sourceTime, CHANGED);
+  for (const [i, source] of (archive.sources ?? [archive]).entries()) {
+    requireZip(source.blob.size === source.sourceSize &&
+      source.blob.lastModified === source.sourceTime,
+      archive.sources ? '第 ' + (i + 1) + ' 个 ZIP：' + CHANGED : CHANGED);
+  }
 }
 
-function build(archive, entries) {
+function build(archive, entries, onProgress) {
   ensureCurrent(archive);
   requireZip(Array.isArray(entries) && entries.length < U16, LIMIT);
+  const report = progress('build', entries.length, onProgress);
   const parts = [], directory = [];
   const selected = new Set(), names = new Set(), parents = new Set(), files = new Set();
   let position = 0, directorySize = 0;
@@ -340,11 +433,13 @@ function build(archive, entries) {
     if (member && member.item.compressedSize) {
       // Keep this as a Blob reference. Do not decode, inflate, hash, or
       // convert the contents to an ArrayBuffer, including for stored entries.
-      const packed = archive.blob.slice(member.start, member.start + member.item.compressedSize);
+      const source = archive.sources ? archive.sources[member.item.archiveIndex] : archive;
+      const packed = source.blob.slice(member.start, member.start + member.item.compressedSize);
       requireZip(packed.size === member.item.compressedSize, CHANGED);
       parts.push(packed);
     }
     directory.push(central);
+    if (directory.length % 16 === 0 && directory.length < entries.length) report?.(directory.length);
   }
   requireZip(selected.size > 0, EMPTY);
   for (const file of files) requireZip(!parents.has(file), COLLISION);
@@ -359,13 +454,14 @@ function build(archive, entries) {
   parts.push(trailer);
   const blob = new Blob(parts, { type: 'application/zip' });
   requireZip(blob.size === position + directorySize + trailer.length, VERIFY);
+  report?.(entries.length);
   return blob;
 }
 
-export async function writeArchive(archive, entries) {
+export async function writeArchive(archive, entries, onProgress) {
   try {
-    const blob = build(archive, entries);
-    const check = await parse(blob);
+    const blob = build(archive, entries, onProgress);
+    const check = await parse(blob, 'verify', onProgress);
     requireZip(!check.skipped && check.items.length === entries.length, VERIFY);
     for (const [i, actual] of check.items.entries()) {
       const entry = entries[i];
@@ -374,6 +470,7 @@ export async function writeArchive(archive, entries) {
       requireZip(actual.path === entry.path && actual.isDirectory === !original &&
         actual.size === (original?.item.size ?? 0) && actual.crc === (original?.item.crc ?? 0) &&
         actual.compressedSize === (original?.item.compressedSize ?? 0) && actual.modified === ms &&
+        actual.versionDay === entry.versionDay &&
         check.members.get(actual.index)?.method === original?.method, VERIFY);
     }
     ensureCurrent(archive);

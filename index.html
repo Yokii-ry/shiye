@@ -50,7 +50,7 @@
       <div class="intro">
         <div class="series" aria-hidden="true"><i></i>SHIYE<span>/</span>ZIP PRESS</div>
         <h1 id="homeTitle">书籍去重机<span aria-hidden="true">.</span></h1>
-        <p>按书名整理，优先保留最新版本。</p>
+        <p id="taskHelp" role="status">可多选 ZIP，自动去重并保留分卷。</p>
       </div>
       <div class="hero" aria-hidden="true">
         <div class="mat"><div class="crosses"></div>
@@ -59,32 +59,62 @@
         </div>
       </div>
       <div class="controls">
-        <input type="file" id="source" hidden accept=".zip,application/zip,application/x-zip-compressed" autocomplete="off">
-        <button id="choose" class="primary" disabled><svg aria-hidden="true"><use href="#file"/></svg><span>选择 ZIP 文件</span><svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
+        <fieldset id="taskMode" disabled aria-label="整理方式">
+          <div class="switch">
+            <label><input type="radio" name="task" value="merge" checked autocomplete="off"><span><svg aria-hidden="true"><use href="#copy"/></svg>整理压缩包</span></label>
+            <label><input type="radio" name="task" id="updateTask" value="update" autocomplete="off"><span><svg aria-hidden="true"><use href="#compare"/></svg>更新书库</span></label>
+          </div>
+        </fieldset>
+        <input type="file" id="baseSource" hidden accept=".zip,application/zip,application/x-zip-compressed" autocomplete="off">
+        <input type="file" id="source" hidden multiple accept=".zip,application/zip,application/x-zip-compressed" autocomplete="off">
+        <button id="choose" class="primary" disabled><svg aria-hidden="true"><use href="#file"/></svg><span id="chooseText">选择 ZIP 文件</span><svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
         <button id="demo" class="secondary" disabled><svg aria-hidden="true"><use href="#copy"/></svg>用示例包试一下</button>
+        <button id="manageRules" class="link" hidden><svg aria-hidden="true"><use href="#grid"/></svg>编辑个人分类规则</button>
         <div class="safety">
           <svg aria-hidden="true"><use href="#secure"/></svg>
           <div><b>全程本机处理</b><p>不上传文件，不读取正文，保留原包。</p></div>
         </div>
       </div>
     </section>
-    <section id="busy" hidden aria-busy="true" aria-live="polite">
+    <section id="library" hidden aria-labelledby="libraryTitle">
+      <div class="series" aria-hidden="true"><i></i>SHIYE<span>/</span>LIBRARY</div>
+      <h1 id="libraryTitle" tabindex="-1">沿用哪两个文件夹？</h1>
+      <p id="libraryHelp">选好原有的两个分类，其余目录里的文件会一起去重，归入这两类。</p>
+      <fieldset id="choosePair" aria-label="原书库的两个分类">
+        <label for="primaryFolder">主分类</label>
+        <select id="primaryFolder" autocomplete="off"></select>
+        <label for="otherFolder">未匹配的文件放到</label>
+        <select id="otherFolder" autocomplete="off"></select>
+        <p id="pairHint" role="status"></p>
+        <button id="singlePreview" class="primary"><svg aria-hidden="true"><use href="#grid"/></svg>预览整理结果<svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </fieldset>
+      <button id="changeLibrary" class="secondary"><svg aria-hidden="true"><use href="#plus"/></svg>另有新 ZIP，一起整理</button>
+      <button id="cancelLibrary" class="link">清空并返回</button>
+    </section>
+    <section id="busy" hidden aria-labelledby="progress">
       <div class="feeder" aria-hidden="true"><i></i></div>
-      <h1 id="progress" tabindex="-1">正在整理</h1>
+      <h1 id="progress" aria-live="polite" tabindex="-1">正在整理</h1>
+      <div class="progressInfo">
+        <progress id="meter" aria-labelledby="progress" aria-describedby="stageInfo"></progress>
+        <div><span id="stageInfo"></span><span id="meterText"></span></div>
+      </div>
       <p>请保持页面在前台</p>
       <button class="secondary" id="cancel">取消并清空</button>
     </section>
     <section id="result" hidden>
-      <div class="result-head"><h1 id="caption" tabindex="-1">整理预览</h1><span id="sampleTag" hidden>空文件示例</span></div>
+      <div class="result-head"><h1 id="caption" tabindex="-1">整理预览</h1><span id="sampleTag" hidden>示例数据</span></div>
       <div class="result-grid">
         <div class="slot">
           <div class="slip">
             <div class="receipt-top">
               <svg aria-hidden="true"><use href="#mark"/></svg><b id="receiptTitle">去重清单</b><span class="serial" aria-hidden="true">SHIYE / ZIP</span>
             </div>
-            <div class="sum"><div>保留文件</div><div class="quantity"><strong id="retained"></strong> 个</div></div>
-            <div class="count"><span>原有 <b id="sourceCount"></b> 个</span><span>排除重复 <b id="excluded"></b> 个</span></div>
+            <div class="sum" role="status" aria-atomic="true"><div>保留文件</div><div class="quantity"><strong id="retained"></strong> 个</div></div>
+            <div class="count"><span>参与整理 <b id="sourceCount"></b> 个</span><span>排除重复 <b id="excluded"></b> 个</span></div>
             <div class="bar" aria-hidden="true"><i id="portion"></i></div>
+            <div id="delta" hidden></div>
+            <div id="partsNote" hidden></div>
+            <div id="reviewNote" role="status" hidden></div>
             <div class="location"><svg aria-hidden="true"><use href="#folder"/></svg><b>myFolder/</b></div>
             <dl id="details" aria-live="polite"></dl>
             <div class="slipEnd"><span id="sizeTitle">保留数据</span><span id="packed"></span></div>
@@ -99,10 +129,18 @@
                 <label><input type="radio" value="original" name="mode"><span><svg aria-hidden="true"><use href="#folder"/></svg>保留原目录</span></label>
               </div>
             </fieldset>
-            <button id="editTerms" hidden aria-haspopup="dialog" aria-label="设置分类关键词">
-              <svg aria-hidden="true"><use href="#grid"/></svg><span>分类关键词</span>
+            <label id="sortingRow" class="setting" hidden>
+              <span>沿用原书库分类<small id="sortingHint"></small></span>
+              <input type="checkbox" role="switch" id="preserveCategories" aria-label="沿用原书库分类" aria-describedby="sortingHint" autocomplete="off" checked>
+            </label>
+            <button id="editTerms" hidden aria-haspopup="dialog" aria-label="设置分类关键词和目录规则">
+              <svg aria-hidden="true"><use href="#grid"/></svg><span>分类规则</span>
               <span id="termStatus" role="status"></span><svg aria-hidden="true"><use href="#arrow"/></svg>
             </button>
+            <label id="formatRow" class="setting" hidden>
+              <span>每种格式各留最新版<small id="formatHint"></small></span>
+              <input type="checkbox" role="switch" id="keepFormats" aria-label="每种格式各留最新版" aria-describedby="formatHint" autocomplete="off">
+            </label>
             <details id="more">
               <summary><span id="noteSummary">查看整理详情</span><span aria-hidden="true" class="chevron"></span></summary>
               <p id="otherCounts"></p><ul id="notes" hidden></ul>
@@ -154,17 +192,55 @@
     </div>
   </dialog>
   <dialog id="termsDialog" aria-labelledby="termsTitle">
-    <div class="sheet-head"><h2 id="termsTitle">分类关键词</h2><button id="closeTerms" aria-label="取消编辑"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <div class="sheet-head"><h2 id="termsTitle">分类规则</h2><button id="closeTerms" aria-label="取消编辑"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
     <div class="sheet-body">
-      <p id="termGuide">文件名或上级目录包含任意一个词，就归入「选集」。其余放入「其它」。</p>
-      <label for="termsInput">输入关键词，用逗号或换行分隔</label>
-      <textarea id="termsInput" rows="3" maxlength="1300" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="termGuide termsError" placeholder="例如，旅行，摄影"></textarea>
-      <p class="hint">只对本次整理生效。重新输入会替换全部关键词，清空并返回后不保留。</p>
+      <fieldset id="ruleType" aria-label="分类规则类型">
+        <div class="switch">
+          <label><input type="radio" name="ruleType" value="simple" id="simpleRules" checked autocomplete="off"><span>关键词分类</span></label>
+          <label><input type="radio" name="ruleType" value="custom" id="customRules" autocomplete="off"><span>自定义文件夹</span></label>
+        </div>
+      </fieldset>
+      <div id="simplePane">
+        <p id="termGuide">文件名或上级目录包含任意一个词，就归入「选集」。其余放入「其它」。</p>
+        <label for="termsInput">分类关键词</label>
+        <textarea id="termsInput" rows="3" maxlength="1300" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="termGuide termsError" placeholder="例如，旅行，摄影"></textarea>
+      </div>
+      <div id="customPane" hidden>
+        <p id="folderGuide">目标填新文件夹的完整名称。条件任选一项，填「出游」也能匹配「春季出游」及其子目录。</p>
+        <div id="ruleList"></div>
+        <button id="addRule" class="secondary"><svg aria-hidden="true"><use href="#plus"/></svg>添加分类</button>
+        <p id="priorityGuide" class="hint">先匹配目录，再看文件名。未命中或同级冲突时，放入「其它」。</p>
+      </div>
+      <p class="hint" id="scopeHint">多个词用逗号分隔。规则仅本次有效，清空后不保留。</p>
       <p id="termsError" role="alert"></p>
       <button id="applyTerms" class="primary">应用并预览</button>
-      <button id="clearTerms" class="link">清除本次关键词</button>
+      <button id="clearTerms" class="link">清除本次规则</button>
     </div>
   </dialog>
+  <dialog id="revisionDialog" aria-labelledby="revisionTitle">
+    <div class="sheet-head"><h2 id="revisionTitle">新版配置已启用</h2></div>
+    <div class="sheet-body">
+      <p id="revisionHint"></p>
+      <a id="revisionFile" class="primary" download><svg aria-hidden="true"><use href="#down"/></svg>下载新版 .shiye</a>
+      <p class="hint" id="revisionStatus" role="status">沿用原密码。请保存到本机，保留旧文件。</p>
+      <button class="secondary" id="revisionDone">完成</button>
+    </div>
+  </dialog>
+  <template id="ruleTemplate">
+    <fieldset class="rule">
+      <legend>分类</legend>
+      <button class="removeRule link">移除</button>
+      <label>目标文件夹<input data-field="title" type="text" maxlength="64" placeholder="例如，旅行" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></label>
+      <div class="folderField">
+        <select aria-label="文件夹名匹配方式" autocomplete="off">
+          <option value="contains">文件夹名包含</option>
+          <option value="exact">文件夹名完全相同</option>
+        </select>
+        <input aria-label="匹配的文件夹名或关键词" data-field="folders" type="text" maxlength="1300" placeholder="例如，出游" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
+      </div>
+      <label>文件名包含<input data-field="words" type="text" maxlength="1300" placeholder="例如，游记，攻略" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"></label>
+    </fieldset>
+  </template>
   <dialog id="guide" aria-labelledby="guideTitle">
     <div class="sheet-head"><h2 id="guideTitle">使用说明</h2><button id="dismiss" aria-label="关闭说明"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
     <div class="sheet-body">
@@ -176,19 +252,31 @@
           <li>保持联网，从主屏幕点开「拾页 · 纸序」。首次打开如有提示，请重新登录。看到「离线已就绪」后，再断网重开图标验证。</li>
         </ol>
       </section>
+      <h3>整理压缩包或更新书库</h3>
+      <p>只有一个 ZIP 时，选「更新书库」，在包内指定主分类和未匹配文件的去处。其它目录下的文件和散文件一起去重，按规则放入这两个文件夹。要调整条件，进入预览后点分类规则。</p>
+      <p>若新文件在其它压缩包里，选好书库后点「另有新 ZIP，一起整理」。无需区分原库时，用「整理压缩包」直接多选。切换模式后点「用示例包试一下」即可体验。</p>
+      <p>「新增」统计从其它目录或新包加入的文件，「更新」统计替换旧版的新文件。原库自身也会去重。相同大小和校验值仅用于辅助判断，不代表已核对正文。</p>
+      <p>按类别整理时，优先沿用原书库里已明确的分类，新书按关键词或个人规则处理。已选好两类时，即使再添加 ZIP，也沿用这两个文件夹。选择保留原目录时，采用最终保留文件所在的路径。</p>
       <h3>只在本机处理</h3>
       <p id="privacyDetails">请选择「我的 iPhone」中的文件，并将 Safari 下载位置也设到本机。网盘、系统备份和最近使用列表由设备管理。若要求完全离线，先关闭无线局域网和蜂窝数据。</p>
       <p>页面不保存整理历史。程序仅用 ZIP 目录和文件头里的名称、日期、大小、已有校验值等信息，生成时直接复制保留项的原始数据。不会解析正文，也无法检查正文完整性。</p>
       <h3>如何去重</h3>
-      <p>按书名匹配。版本优先参考文件名日期，其次目录日期、修改时间，按东八区处理。作者不同或版本难分时可能保留多个文件，跨格式同名书也可能合并。请保留原包。</p>
+      <p>程序会区分分卷、番外、作者和附注。「第1章」「第2章」分开保留，「更新至第2章」按进度处理。重名文件用「【副本2】」等标记区分。只有上级目录标明卷次时，按类别导出会在文件名后补上卷次。无法判断的版本会同时保留，有疑问时请查看「整理详情」并保留原包。</p>
+      <p>新文件优先看文件名日期，其次看目录日期、修改时间，按东八区处理。导出时把用于判断版本的日期另存到 ZIP 的扩展字段。第三方软件重新打包可能移除它。更新时，如果一份只有修改时间，另一份有文件名、目录或已保存的版本日期，会保留两份有差异的文件。双方都只有修改时间时，仍按修改时间比较。</p>
+      <p>更新书库并按类别整理时，同名、大小和 ZIP 校验值均相同的附件会跳过重复导入。仅靠元数据无法保证内容完全一致，建议将新包另存。</p>
+      <p>同名书有多种格式时，默认按格式分别保留最新版。关闭开关后会跨格式去重，可能只留下其中一种。此选择仅对本次有效。</p>
       <section id="groupHelp">
         <h3>按关键词分类</h3>
-        <p>默认保留原目录。切换到「按类别整理」可设置本次关键词。原本就在「选集」目录内的文件会自动归入选集。示例包默认展示分类模式。</p>
+        <p>直接整理默认保留原目录。切换到「按类别整理」，点「分类规则」，可选一组关键词，或指定最多 8 个目标文件夹。文件夹名默认只填共同的部分，也可选择完全相同。一次可填 20 个目录条件、20 个文件名关键词，每项最多 32 个字。</p>
+      </section>
+      <section id="personalHelp" hidden>
+        <h3>修改个人规则</h3>
+        <p>首页点「编辑个人分类规则」，或在预览中点「个人分类规则」。解锁后可直接保存，沿用原密码。请下载新版 .shiye 并保留旧文件。单文件版下次打开时需重新导入新版。</p>
       </section>
       <h3>生成的文件</h3>
-      <p>导出 myFolder.zip，解压后的顶层目录是 myFolder。按类别整理时分为两类，保留原目录时沿用原来的文件夹层级。ZIP 中会保留文件名，请勿将私人压缩包分享给他人。</p>
-      <p>压缩方式限存储和 Deflate，支持小于 4 GiB 的普通单卷 ZIP。跳过隐藏、加密、链接及不安全的条目。请勿在整理中修改或移动原包。</p>
-      <h3>试用示例</h3><p>示例包内置虚构文件名，文件内容为空，可直接体验预览、切换目录与导出。使用示例无需访问你的文件。</p>
+      <p>导出 myFolder.zip，解压后的顶层目录是 myFolder。按类别整理时，默认分成两个平级目录。关闭「沿用原书库分类」后可按更多规则分目录。保留原目录时沿用原来的文件夹层级。ZIP 中会保留文件名，请勿将私人压缩包分享给他人。</p>
+      <p>仅支持存储和 Deflate。单个输入和输出须小于 4 GiB，输入合计最多 65,534 个条目，中央目录合计不超过 32 MiB。跳过隐藏、加密、链接及不安全的条目。请勿在整理中修改或移动原包。</p>
+      <h3>试用示例</h3><p>示例使用 12 个虚构占位文件，涵盖分卷、番外、跨格式与新版替换。「更新书库」使用一个 ZIP，「整理压缩包」使用三个。示例不会访问你的文件。</p>
     </div>
   </dialog>
 </body>
